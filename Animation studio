@@ -333,7 +333,7 @@ if next(historyList) ~= nil and historyList[1] == nil then historyList = {} end
 if not scriptSettings.globalSpeed then scriptSettings.globalSpeed = 1 end
 if not scriptSettings.customSpeeds then scriptSettings.customSpeeds = {} end
 if scriptSettings.advanceSpeed == nil then scriptSettings.advanceSpeed = false end
-if scriptSettings.syncAnimation == nil then scriptSettings.syncAnimation = false end
+if scriptSettings.syncAnimation == nil then scriptSettings.syncAnimation = true end
 if scriptSettings.advanceAnimationEdit == nil then scriptSettings.advanceAnimationEdit = false end
 if scriptSettings.idle1Enabled == nil then scriptSettings.idle1Enabled = true end
 if scriptSettings.idle2Enabled == nil then scriptSettings.idle2Enabled = true end
