@@ -1002,6 +1002,30 @@ local function wearBundle(bundleId, bundleName, onDone)
 	end)
 end
 
+local ANIMATE_ORIGINAL_KEY = "UgcAnimStudioOriginalAnimate"
+local function captureOriginalAnimate(char, animate)
+    if not char or not animate then return end
+    local cache = env[ANIMATE_ORIGINAL_KEY]
+    if type(cache) == "table" and cache.Char == char and next(cache.Folders or {}) ~= nil then return end
+    if type(cache) == "table" and type(cache.Folders) == "table" then
+        for _, list in pairs(cache.Folders) do
+            for _, c in ipairs(list) do pcall(function() c:Destroy() end) end
+        end
+    end
+    local folders = {}
+    for _, folder in ipairs(animate:GetChildren()) do
+        local list = {}
+        for _, child in ipairs(folder:GetChildren()) do
+            if child:IsA("Animation") then
+                local ok, copy = pcall(function() return child:Clone() end)
+                if ok and copy then list[#list + 1] = copy end
+            end
+        end
+        if #list > 0 then folders[folder.Name] = list end
+    end
+    env[ANIMATE_ORIGINAL_KEY] = {Char = char, Folders = folders}
+end
+
 local function initAutoEquip(char)
     if not char then return end
     local isInitialCharacter = not initialCharacterProcessed
@@ -1010,6 +1034,7 @@ local function initAutoEquip(char)
         local human = char:WaitForChild("Humanoid", 10)
         local animate = char:WaitForChild("Animate", 10)
         if not human or not animate then return end
+        captureOriginalAnimate(char, animate)
         if human.RigType == Enum.HumanoidRigType.R6 then
             if toast then toast("R6 detected. Custom animations are not supported.", "bad") end
             return
@@ -1024,6 +1049,7 @@ local function initAutoEquip(char)
             local idleAnimation = idleFolder:FindFirstChild("Animation1") or idleFolder:FindFirstChildWhichIsA("Animation")
             if not idleAnimation then idleFolder:WaitForChild("Animation1", 5) end
         end
+        captureOriginalAnimate(char, animate) -- re-check once the idle animations have loaded
         task.wait(0.75)
         if char ~= lp.Character or human.Health <= 0 then return end
 
@@ -2425,23 +2451,15 @@ resetBtn.MouseButton1Click:Connect(function()
 			return
 		end
 
-		local okDesc, desc = pcall(function()
-			return plrs:GetHumanoidDescriptionFromUserId(lp.UserId)
-		end)
-		if not okDesc or not desc then
-			okDesc, desc = pcall(function() return human:GetAppliedDescription() end)
-		end
-		if not okDesc or not desc then
-			toast("Couldn't retrieve default avatar animations", "bad")
+		local original = env[ANIMATE_ORIGINAL_KEY]
+		local animate = char:FindFirstChild("Animate") or char:WaitForChild("Animate", 5)
+		if not animate then
+			toast("Animate script not found", "bad")
 			finishReset()
 			return
 		end
-
-		pcall(function() human:ApplyDescription(desc) end)
-		local animate = char:FindFirstChild("Animate") or char:WaitForChild("Animate", 5)
-		if not animate then
-			pcall(function() desc:Destroy() end)
-			toast("Animate script not found", "bad")
+		if type(original) ~= "table" or original.Char ~= char or next(original.Folders or {}) == nil then
+			toast("Original animations of this character were not captured", "bad")
 			finishReset()
 			return
 		end
@@ -2451,47 +2469,16 @@ resetBtn.MouseButton1Click:Connect(function()
 		end
 		pcall(function() animate.Disabled = true end)
 
-		local defaults = {
-			idle = {"507766666", "507766951"},
-			walk = {"507777826"},
-			run = {"507767714"},
-			jump = {"507765000"},
-			fall = {"507767968"},
-			climb = {"507765644"},
-			swim = {"507784897"},
-			swimidle = {"507785072"},
-		}
-		local descriptionProperties = {
-			idle = "IdleAnimation", walk = "WalkAnimation", run = "RunAnimation",
-			jump = "JumpAnimation", fall = "FallAnimation", climb = "ClimbAnimation",
-			swim = "SwimAnimation", swimidle = "SwimAnimation",
-		}
 		local restored = 0
-		for folderName, fallbackIds in pairs(defaults) do
+		for folderName, list in pairs(original.Folders) do
 			local folder = animate:FindFirstChild(folderName)
 			if folder then
-				local ids = fallbackIds
-				local property = descriptionProperties[folderName]
-				if property and desc then
-					local okId, rawId = pcall(function() return desc[property] end)
-					local assetId = okId and tonumber(rawId) or nil
-					if assetId and assetId > 0 then ids = {tostring(math.floor(assetId))} end
-				end
-				local animations = {}
 				for _, child in ipairs(folder:GetChildren()) do
-					if child:IsA("Animation") then table.insert(animations, child) end
+					if child:IsA("Animation") then child:Destroy() end
 				end
-				if #animations == 0 then
-					local animation = Instance.new("Animation")
-					animation.Name = folderName == "idle" and "Animation1" or (folderName == "walk" and "WalkAnim" or folderName .. "Anim")
-					animation.Parent = folder
-					animations[1] = animation
-				end
-				for index, animation in ipairs(animations) do
-					local id = ids[math.min(index, #ids)]
-					animation.AnimationId = "rbxassetid://" .. id
-					if folderName == "idle" and index == 1 then animation.Name = "Animation1" end
-					if folderName == "idle" and index == 2 then animation.Name = "Animation2" end
+				for _, saved in ipairs(list) do
+					local ok, copy = pcall(function() return saved:Clone() end)
+					if ok and copy then copy.Parent = folder end
 				end
 				restored += 1
 			end
@@ -2499,12 +2486,11 @@ resetBtn.MouseButton1Click:Connect(function()
 
 		task.wait(0.1)
 		pcall(function() animate.Disabled = false end)
-		pcall(function() desc:Destroy() end)
 
 		if restored > 0 then
-			toast("Animations reset to default", "ok")
+			toast("Animations reset to your original ones", "ok")
 		else
-			toast("Could not restore default animation IDs", "bad")
+			toast("Could not restore the original animations", "bad")
 		end
 		finishReset()
 	end)
@@ -3584,7 +3570,41 @@ end
 
 closeBtn.MouseButton1Click:Connect(hideToPill)
 minBtn.MouseButton1Click:Connect(hideToPill)
-pill.MouseButton1Click:Connect(showFromPill)
+do -- the UGC icon can be dragged; a tap (no movement) still opens the window
+	local pDragging, pMoved, pStart, pCenter = false, false, nil, nil
+	local DRAG_THRESHOLD = 6
+	pill.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			pDragging, pMoved = true, false
+			pStart = input.Position
+			pCenter = pill.AbsolutePosition + pill.AbsoluteSize * pill.AnchorPoint
+		end
+	end)
+	track(uis.InputChanged:Connect(function(input)
+		if not pDragging then return end
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			local delta = input.Position - pStart
+			delta = Vector2.new(delta.X, delta.Y)
+			if not pMoved and delta.Magnitude < DRAG_THRESHOLD then return end
+			pMoved = true
+			local half = pill.AbsoluteSize / 2
+			local bounds = g.AbsoluteSize
+			local c = pCenter + delta
+			c = Vector2.new(math.clamp(c.X, half.X, math.max(half.X, bounds.X - half.X)), math.clamp(c.Y, half.Y, math.max(half.Y, bounds.Y - half.Y)))
+			local origin = g.AbsolutePosition
+			pill.Position = UDim2.fromOffset(c.X - origin.X, c.Y - origin.Y)
+		end
+	end))
+	track(uis.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			pDragging = false
+		end
+	end))
+	pill.MouseButton1Click:Connect(function()
+		if pMoved then pMoved = false return end
+		showFromPill()
+	end)
+end
 
 local dragging, dragStart, startPos
 top.InputBegan:Connect(function(input)
