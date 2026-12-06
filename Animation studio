@@ -2013,7 +2013,7 @@ local toastLbl = new("TextLabel", {
 round(toastLbl); pad(toastLbl, s(18), s(18))
 local toastStroke = stroke(toastLbl, C.accent2, 1, 1)
 
-local pill = mkBtn(g, {Text = "UGC", Size = UDim2.fromOffset(s(58), s(58)), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -s(50), 0, s(76)), TextSize = s(17), Font = Enum.Font.GothamBlack, Visible = false, Active = true}, C.surfaceHi, 0.1, C.text)
+local pill = mkBtn(g, {Text = "ANM", Size = UDim2.fromOffset(s(58), s(58)), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -s(50), 0, s(76)), TextSize = s(17), Font = Enum.Font.GothamBlack, Visible = false, Active = true}, C.surfaceHi, 0.1, C.text)
 round(pill); stroke(pill, C.accent2, 1, 0.5)
 
 local currentTab = "Discover"
