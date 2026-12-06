@@ -1793,6 +1793,7 @@ restoreToggle.MouseButton1Click:Connect(function()
 end)
 
 addSettingLabel("Force Animation (Ignore Tools)", s(85))
+;(function()
 local forceToggle = mkBtn(setScroll, {Text = scriptSettings.forceAnimation and "ON" or "OFF", Size = UDim2.fromOffset(s(50), s(25)), Position = UDim2.fromOffset(0, s(115)), TextSize = s(14), ZIndex = 22}, scriptSettings.forceAnimation and C.accent2 or C.surface, 0, scriptSettings.forceAnimation and Color3.new(0,0,0) or C.textDim)
 corner(forceToggle, s(6))
 forceToggle.MouseButton1Click:Connect(function()
@@ -3161,35 +3162,70 @@ do
 		playMaster(slot)
 	end
 
-	local function buildRow(p, order)
-		local row = new("Frame", {
-			Size = UDim2.new(1, 0, 0, ROW_H), BackgroundColor3 = C.surface, BackgroundTransparency = 0.3, BorderSizePixel = 0, LayoutOrder = order,
-		}, presetPanel)
-		corner(row, s(10)); stroke(row, C.stroke, 1, 0.6)
-		local rowHit = new("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 2}, row)
+	local function buildPresetCard(p, idx)
+		local key = "preset:" .. tostring(p.Id)
+		cardOrder += 1
 
-		local prevW, wearW, renW, delW, g4 = s(56), s(44), s(60), s(52), s(4)
-		local blockW = prevW + wearW + renW + delW + g4 * 3 + s(8)
-		local yb = math.floor((ROW_H - s(30)) / 2)
+		local box = new("ViewportFrame", {
+			Name = "Card", BackgroundColor3 = C.panel, BackgroundTransparency = 0.25, BorderSizePixel = 0, ClipsDescendants = true,
+			Size = UDim2.fromOffset(CW, CH),
+			LayoutOrder = cardOrder,
+			Ambient = Color3.fromRGB(160, 160, 165), LightColor = WHITE, LightDirection = Vector3.new(-1, -1.5, -1),
+		}, gridHolder)
+		corner(box, s(12))
+		local boxStroke = stroke(box, C.stroke, 1, 0.5)
+		local boxScale = new("UIScale", {Scale = 0.86}, box)
+		tw(boxScale, 0.3 + idx * 0.05, {Scale = 1}, Enum.EasingStyle.Back)
 
-		local nameBox = new("TextBox", {
-			Position = UDim2.fromOffset(s(8), s(6)), Size = UDim2.new(1, -(blockW + s(14)), 0, s(22)), BackgroundColor3 = C.overlay, BackgroundTransparency = 1,
-			BorderSizePixel = 0, Text = p.Name, ClearTextOnFocus = false, Font = Enum.Font.GothamBold, TextSize = s(15), TextColor3 = C.text,
-			TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ClipsDescendants = true, ZIndex = 3,
-		}, row)
-		corner(nameBox, s(6)); pad(nameBox, s(4), s(4))
+		local skeleton = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.surface, BackgroundTransparency = 0.15, BorderSizePixel = 0, ZIndex = 2}, box)
+		corner(skeleton, s(12)); applyShimmer(skeleton, C.panel, C.surfaceHi)
+
+		local cpad = s(6)
+		local count = 0
+		for _, list in pairs(p.Anims or {}) do
+			if type(list) == "table" and #list > 0 then count += 1 end
+		end
 		new("TextLabel", {
-			Position = UDim2.fromOffset(s(12), s(30)), Size = UDim2.new(1, -(blockW + s(20)), 0, s(16)), BackgroundTransparency = 1,
-			Text = summary(p), Font = Enum.Font.Gotham, TextSize = s(12), TextColor3 = C.textDim, TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3,
-		}, row)
+			Position = UDim2.fromOffset(cpad + s(4), CH - AH - cpad - s(40)), Size = UDim2.fromOffset(CW - cpad * 2 - s(8), s(14)), BackgroundTransparency = 1,
+			Text = count .. (count == 1 and " slot" or " slots"), Font = Enum.Font.Gotham, TextSize = s(12), TextColor3 = C.textDim,
+			TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4,
+		}, box)
+		local nameBox = new("TextBox", {
+			Position = UDim2.fromOffset(cpad, CH - AH - cpad - s(24)), Size = UDim2.fromOffset(CW - cpad * 2, s(22)), BackgroundColor3 = C.overlay,
+			BackgroundTransparency = 1, BorderSizePixel = 0, Text = p.Name, ClearTextOnFocus = false, TextEditable = false,
+			Font = Enum.Font.GothamBold, TextSize = s(15), TextColor3 = C.text, TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd, ClipsDescendants = true, ZIndex = 4,
+		}, box)
+		corner(nameBox, s(6)); pad(nameBox, s(4), s(4))
 
-		nameBox.Focused:Connect(function()
+		local hit = new("TextButton", {Size = UDim2.new(1, 0, 1, -(AH + s(12))), BackgroundTransparency = 1, Text = "", ZIndex = 5}, box)
+
+		local cardActions = new("Frame", {Position = UDim2.fromOffset(cpad, CH - AH - cpad), Size = UDim2.fromOffset(CW - cpad * 2, AH), BackgroundTransparency = 1, ZIndex = 6}, box)
+		local delBtn = mkBtn(cardActions, {Text = "Delete", Size = UDim2.new(0.5, -s(3), 1, 0), TextSize = s(12), ZIndex = 6}, C.badBg, 0.2, C.badTx)
+		corner(delBtn, s(6))
+		local wearBtn = mkBtn(cardActions, {Text = "▶ Wear", Size = UDim2.new(0.5, -s(3), 1, 0), Position = UDim2.new(0.5, s(3), 0, 0), TextSize = s(12), ZIndex = 6}, C.surfaceHi, 0.15, C.text)
+		corner(wearBtn, s(6))
+
+		-- edit icon in the card's top-right corner: rename this preset
+		local editBtn = mkBtn(box, {Text = "✏️", Size = UDim2.fromOffset(s(28), s(28)), Position = UDim2.new(1, -s(32), 0, s(4)), TextSize = s(15), ZIndex = 7}, C.overlay, 0.4, C.textDim)
+		round(editBtn)
+
+		local function beginEdit()
+			if not nameBox.Parent then return end
+			nameBox.TextEditable = true
 			tw(nameBox, 0.12, {BackgroundTransparency = 0.25})
-		end)
+			pcall(function()
+				nameBox:CaptureFocus()
+				nameBox.SelectionStart = 1
+				nameBox.CursorPosition = #nameBox.Text + 1
+			end)
+		end
+		editBtn.MouseButton1Click:Connect(function() task.delay(0.03, beginEdit) end)
 		nameBox.FocusLost:Connect(function()
+			nameBox.TextEditable = false
 			tw(nameBox, 0.12, {BackgroundTransparency = 1})
 			local newName = nameBox.Text
+			newName = newName:gsub("%c", "")
 			newName = newName:gsub("^%s+", "")
 			newName = newName:gsub("%s+$", "")
 			newName = newName:sub(1, 24)
@@ -3198,7 +3234,7 @@ do
 			elseif newName ~= p.Name then
 				p.Name = newName
 				nameBox.Text = newName
-				if activeBundle and activeBundle.IsPreset and activeBundle.Id == "preset:" .. tostring(p.Id) then
+				if activeBundle and activeBundle.IsPreset and activeBundle.Id == key then
 					activeBundle.Name = newName
 					refreshActiveInfo()
 				end
@@ -3209,27 +3245,28 @@ do
 			end
 		end)
 
-		local delBtn = mkBtn(row, {Text = "Delete", Size = UDim2.fromOffset(delW, s(30)), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -s(8), 0, yb), TextSize = s(12), ZIndex = 3}, C.badBg, 0.1, C.badTx)
-		corner(delBtn, s(8))
-		local renBtn = mkBtn(row, {Text = "Rename", Size = UDim2.fromOffset(renW, s(30)), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -(s(8) + delW + g4), 0, yb), TextSize = s(12), ZIndex = 3}, C.surfaceHi, 0.2, C.text)
-		corner(renBtn, s(8))
-		local wearBtn = mkBtn(row, {Text = "Wear", Size = UDim2.fromOffset(wearW, s(30)), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -(s(8) + delW + renW + g4 * 2), 0, yb), TextSize = s(12), ZIndex = 3}, C.surfaceHi, 0.1, C.text)
-		corner(wearBtn, s(8))
-		local previewBtn = mkBtn(row, {Text = "Preview", Size = UDim2.fromOffset(prevW, s(30)), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -(s(8) + delW + renW + wearW + g4 * 3), 0, yb), TextSize = s(12), ZIndex = 3}, C.surfaceHi, 0.1, C.text)
-		corner(previewBtn, s(8))
-		previewBtn.MouseButton1Click:Connect(function() inspectPreset(p) end)
-		rowHit.MouseButton1Click:Connect(function() inspectPreset(p) end)
+		local record = {key = key, box = box, skeleton = skeleton, refreshSave = function() end}
+		record.restore = function()
+			local selected = activeBundle ~= nil and tostring(activeBundle.Id) == key
+			boxStroke.Color = selected and C.accent2 or C.stroke
+			boxStroke.Thickness = selected and 2 or 1
+			boxStroke.Transparency = selected and 0 or 0.5
+		end
+		cards[#cards + 1] = record
+		record.restore()
 
-		renBtn.MouseButton1Click:Connect(function()
-			task.delay(0.03, function()
-				pcall(function()
-					nameBox:CaptureFocus()
-					nameBox.SelectionStart = 1
-					nameBox.CursorPosition = #nameBox.Text + 1
-				end)
-			end)
+		hit.MouseEnter:Connect(function()
+			tw(box, 0.12, {BackgroundColor3 = C.surface})
+			boxStroke.Color = C.accent2
+			boxStroke.Transparency = 0
 		end)
+		hit.MouseLeave:Connect(function()
+			tw(box, 0.15, {BackgroundColor3 = C.panel})
+			record.restore()
+		end)
+		hit.MouseButton1Click:Connect(function() inspectPreset(p) end)
 		delBtn.MouseButton1Click:Connect(function() showConfirm(p) end)
+
 		local busy = false
 		wearBtn.MouseButton1Click:Connect(function()
 			if busy then return end
@@ -3239,28 +3276,101 @@ do
 			task.spawn(function()
 				local n = equipMap(lp.Character, p.Anims or {}, true)
 				toast(n > 0 and ("Equipped " .. p.Name) or "Couldn't equip that preset", n > 0 and "ok" or "bad")
-				if wearBtn.Parent then wearBtn.Text = "Wear" end
+				if wearBtn.Parent then wearBtn.Text = "▶ Wear" end
 				busy = false
 			end)
 		end)
 
 		if focusNameId == p.Id then
 			focusNameId = nil
-			task.delay(0.12, function()
-				pcall(function()
-					nameBox:CaptureFocus()
-					nameBox.SelectionStart = 1
-					nameBox.CursorPosition = #nameBox.Text + 1
-				end)
-			end)
+			task.delay(0.6, beginEdit)
 		end
+
+		-- live preview: cycles through the preset's animations like the other tabs' cards
+		task.spawn(function()
+			task.wait(0.14 * idx)
+			if not box.Parent then return end
+			local function dropSkeleton()
+				if skeleton.Parent then
+					tw(skeleton, 0.25, {BackgroundTransparency = 1})
+					task.delay(0.3, function()
+						stopShimmer(skeleton)
+						skeleton:Destroy()
+					end)
+				end
+			end
+			local map = {}
+			for slot, list in pairs(p.Anims or {}) do
+				if type(list) == "table" and #list > 0 then
+					map[slot] = {Id = key .. "/" .. slot, Name = p.Name, AssetType = slot, Direct = list}
+				end
+			end
+			if map.idleanimation then
+				map.idle1animation = map.idleanimation
+				map.idle2animation = map.idleanimation
+			end
+			local usable = {}
+			for _, slot in ipairs(CARD_ORDER) do
+				if map[slot] and #usable < 4 then usable[#usable + 1] = {slot = slot, payload = map[slot]} end
+			end
+			if #usable == 0 then dropSkeleton(); return end
+			local rig, animator = buildRig(box)
+			if not rig or not box.Parent then dropSkeleton(); return end
+			local i, current = 1, nil
+			while box.Parent do
+				local u = usable[i]
+				local list = getTracksFor(u.payload, u.slot)
+				if #list > 0 then
+					if current then pcall(function() current:Stop(0.1) end); current = nil end
+					local ok, played = tryPlayTrack(animator, list[1], #list == 1)
+					if ok then
+						current = played
+						applySpeed(current, u.slot)
+						dropSkeleton()
+					end
+				end
+				task.wait(2.6)
+				i = i % #usable + 1
+			end
+			if current then pcall(function() current:Stop(0) end) end
+		end)
+	end
+
+	-- the Presets tab draws its cards in the same grid as the other tabs
+	local baseDrawGridPage = drawGridPage
+	drawGridPage = function(dataList)
+		if currentTab ~= "Presets" then return baseDrawGridPage(dataList) end
+		clearGrid()
+		clearSkeletons()
+		gridMsg.Visible = false
+		if not dataList or #dataList == 0 then
+			showGridMessage(#presetList == 0 and "No presets yet\nWear some animations, then tap\n“+ Save current”" or "No presets match")
+			pageLbl.Text = "0 presets"
+			setBtn(prevBtn, C.surfaceHi, 0.7, C.textMuted)
+			setBtn(nextBtn, C.surfaceHi, 0.7, C.textMuted)
+			return
+		end
+		local start = (currentPageIndex - 1) * PER_PAGE + 1
+		local ending = math.min(currentPageIndex * PER_PAGE, #dataList)
+		if start > #dataList then
+			currentPageIndex = 1
+			start = 1
+			ending = math.min(PER_PAGE, #dataList)
+		end
+		local idx = 1
+		for i = start, ending do
+			local entry = dataList[i]
+			if not entry then break end
+			buildPresetCard(entry, idx)
+			idx += 1
+		end
+		updatePager(#dataList)
+		local n = #dataList
+		pageLbl.Text = "Page " .. currentPageIndex .. " / " .. math.max(1, math.ceil(n / PER_PAGE)) .. "  ·  " .. n .. (n == 1 and " preset" or " presets")
 	end
 
 	renderPresets = function(spec)
 		spec = spec or {}
-		for _, c in ipairs(presetPanel:GetChildren()) do
-			if c:IsA("Frame") then c:Destroy() end
-		end
 		local kw = string.lower(spec.keyword or "")
 		local list = {}
 		for _, p in ipairs(presetList) do
@@ -3274,17 +3384,8 @@ do
 			for i = #list, 1, -1 do rev[#rev + 1] = list[i] end
 			list = rev
 		end
-		for i, p in ipairs(list) do buildRow(p, i) end
-		pageLbl.Text = #list .. (#list == 1 and " preset" or " presets")
-		if #presetList == 0 then
-			presetEmpty.Text = "No presets yet\nWear some animations, then tap\n“+ Save current”"
-			presetEmpty.Visible = true
-		elseif #list == 0 then
-			presetEmpty.Text = "No presets match"
-			presetEmpty.Visible = true
-		else
-			presetEmpty.Visible = false
-		end
+		savedTabList = list
+		drawGridPage(list)
 	end
 
 	saveCurrentBtn.MouseButton1Click:Connect(function()
@@ -3317,15 +3418,12 @@ runSearch = function(text)
 	refreshTags(q, spec)
 
 	local isPresets = (currentTab == "Presets")
-	gridHolder.Visible = not isPresets
-	presetPanel.Visible = isPresets
+	gridHolder.Visible = true
+	presetPanel.Visible = false
 	saveCurrentBtn.Visible = isPresets
-	prevBtn.Visible = not isPresets
-	nextBtn.Visible = not isPresets
+	prevBtn.Visible = true
+	nextBtn.Visible = true
 	if isPresets then
-		clearGrid()
-		clearSkeletons()
-		gridMsg.Visible = false
 		renderPresets(spec)
 		return
 	end
@@ -3797,6 +3895,7 @@ task.delay(1, function()
 	if g and g.Parent and setLogOpen and not logOpen then setLogOpen(true) end
 end)
 
+end)()
 end)
 
 if not uiOk then
