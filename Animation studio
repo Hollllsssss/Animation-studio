@@ -702,6 +702,8 @@ end
 local function applyTrackSpeed(tr)
 	local animation = tr and tr.Animation
 	if not animation then return end
+	-- leave Emote Studio's tracks alone: it controls their speed itself
+	if animation.Name == "ESEmote" then return end
 	local pName = animation.Parent and string.lower(animation.Parent.Name) or ""
 	local animationName = string.lower(animation.Name or "")
 	local isTool = pName == "tool" or animationName:find("tool", 1, true) ~= nil
