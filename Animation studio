@@ -1604,6 +1604,7 @@ local mf = new("Frame", {
 	Visible = true,
 }, g)
 corner(mf, s(16))
+local resizeScale = new("UIScale", {Scale = math.clamp(tonumber(scriptSettings.guiScale) or 1, 0.6, 1.6)}, mf)
 stroke(mf, C.stroke, 1, 0.35)
 
 local topLine = new("Frame", {Size = UDim2.new(1, 0, 0, s(2)), BackgroundColor3 = C.accent2, BackgroundTransparency = 0.3, BorderSizePixel = 0, ZIndex = 3}, mf)
@@ -1613,7 +1614,7 @@ local logo = new("Frame", {Size = UDim2.fromOffset(s(30), s(30)), Position = UDi
 corner(logo, s(9))
 new("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "A", Font = Enum.Font.GothamBlack, TextSize = s(18), TextColor3 = C.text}, logo)
 new("TextLabel", {Position = UDim2.fromOffset(PAD + s(42), s(8)), Size = UDim2.fromOffset(s(170), s(20)), BackgroundTransparency = 1, Text = "Animation Studio", Font = Enum.Font.GothamBlack, TextSize = s(18), TextColor3 = C.text, TextXAlignment = Enum.TextXAlignment.Left}, top)
-new("TextLabel", {Position = UDim2.fromOffset(PAD + s(42), s(28)), Size = UDim2.fromOffset(s(170), s(16)), BackgroundTransparency = 1, Text = "FE UGC bundles   v1.2.1", Font = Enum.Font.Gotham, TextSize = s(13), TextColor3 = C.textMuted, TextXAlignment = Enum.TextXAlignment.Left}, top)
+new("TextLabel", {Position = UDim2.fromOffset(PAD + s(42), s(28)), Size = UDim2.fromOffset(s(170), s(16)), BackgroundTransparency = 1, Text = "FE UGC bundles   v1.2.2", Font = Enum.Font.Gotham, TextSize = s(13), TextColor3 = C.textMuted, TextXAlignment = Enum.TextXAlignment.Left}, top)
 
 local seg = new("Frame", {Position = UDim2.fromOffset(PAD + s(212), math.floor((TOPH - s(34)) / 2)), Size = UDim2.fromOffset(s(300), s(34)), BackgroundColor3 = C.surface, BackgroundTransparency = 0.2, BorderSizePixel = 0}, top)
 corner(seg, s(10))
@@ -1804,6 +1805,7 @@ local editToggle = mkBtn(setScroll, {Text = scriptSettings.advanceAnimationEdit 
 corner(editToggle, s(6))
 
 local helpOpen, settingsOpen = false, false
+local logOpen, setLogOpen = false, nil -- update log (built further down)
 local idleSlotsLabel = addSettingLabel("Idle Animation Slots", s(205))
 local idle1Toggle = mkBtn(setScroll, {Text = "Idle 1: " .. (scriptSettings.idle1Enabled and "ON" or "OFF"), Size = UDim2.fromOffset(s(90), s(27)), Position = UDim2.fromOffset(0, s(230)), TextSize = s(12), Visible = scriptSettings.advanceAnimationEdit, ZIndex = 22}, scriptSettings.idle1Enabled and C.accent2 or C.surface, 0, scriptSettings.idle1Enabled and Color3.new(0,0,0) or C.textDim)
 corner(idle1Toggle, s(6))
@@ -1836,6 +1838,7 @@ idle2Toggle.MouseButton1Click:Connect(function()
     applyIdleSettingsToCurrent()
 end)
 idleGuideBtn.MouseButton1Click:Connect(function()
+    if logOpen and setLogOpen then setLogOpen(false) end
     settingsOpen = false
     helpOpen = true
     settingsPanel.Visible = false
@@ -3493,6 +3496,7 @@ nextBtn.MouseButton1Click:Connect(function()
 end)
 
 helpBtn.MouseButton1Click:Connect(function()
+	if logOpen and setLogOpen then setLogOpen(false) end
 	helpOpen = not helpOpen
     settingsPanel.Visible = false
 	helpPanel.Visible = true
@@ -3513,6 +3517,7 @@ end)
 pad(helpScroll, s(14), s(14), s(10), s(10))
 
 settingsBtn.MouseButton1Click:Connect(function()
+    if logOpen and setLogOpen then setLogOpen(false) end
     settingsOpen = not settingsOpen
     helpPanel.Visible = false
     settingsPanel.Visible = true
@@ -3529,6 +3534,52 @@ settingsBtn.MouseButton1Click:Connect(function()
         setBtn(settingsBtn, C.surface, 0.2, C.textDim)
     end
 end)
+
+-- Update log (✉ button in the top bar)
+do
+local mailBtn = mkBtn(top, {Text = "✉", Size = UDim2.fromOffset(s(30), s(30)), Position = UDim2.new(1, -PAD - s(138), 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), TextSize = s(17)}, C.surface, 0.2, C.textDim)
+corner(mailBtn, s(8))
+local logPanel = new("Frame", {Position = UDim2.fromOffset(0, GRID_Y), Size = UDim2.fromOffset(LW, GRID_H), BackgroundColor3 = C.overlay, BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, ClipsDescendants = true, ZIndex = 20}, left)
+corner(logPanel, s(12)); stroke(logPanel, C.stroke, 1, 0.2)
+local logScroll = new("ScrollingFrame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = s(3), ScrollBarImageColor3 = C.surfaceHi, CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 21}, logPanel)
+pad(logScroll, s(14), s(14), s(10), s(10))
+local LOG_TEXT = table.concat({
+	'<b>What\'s new</b>',
+	'',
+	'<b>v1.2.2</b>',
+	'•  <b>New: resize the window.</b> Drag the little corner at the bottom right to make it bigger or smaller. It remembers your size.',
+	'•  <b>New: drag bar.</b> A small • • • bar sits under the window. Grab it to move the window around.',
+	'•  <b>New: update log.</b> Tap ✉ at the top to read what changed. It also opens by itself when the script starts.',
+	'',
+	'<font color="#9AA1B8">Tip: tap ? to learn how to search.</font>',
+}, "\n")
+local logText = new("TextLabel", {
+	Position = UDim2.fromOffset(s(14), s(12)), Size = UDim2.new(1, -s(28), 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
+	RichText = true, Text = LOG_TEXT, TextWrapped = true, Font = Enum.Font.Gotham, TextSize = s(15), TextColor3 = C.text, TextTransparency = 1,
+	TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 22,
+}, logScroll)
+setLogOpen = function(v)
+	logOpen = v
+	if v then
+		helpOpen, settingsOpen = false, false
+		helpPanel.Visible, settingsPanel.Visible = false, false
+		logPanel.Visible = true
+		tw(logPanel, 0.2, {BackgroundTransparency = 0.15})
+		tw(logText, 0.22, {TextTransparency = 0})
+		setBtn(mailBtn, C.surfaceHi, 0.1, C.text)
+		setBtn(helpBtn, C.surface, 0.25, C.textDim)
+		setBtn(settingsBtn, C.surface, 0.2, C.textDim)
+	else
+		tw(logPanel, 0.18, {BackgroundTransparency = 1})
+		tw(logText, 0.18, {TextTransparency = 1})
+		task.delay(0.2, function()
+			if not logOpen then logPanel.Visible = false end
+		end)
+		setBtn(mailBtn, C.surface, 0.2, C.textDim)
+	end
+end
+mailBtn.MouseButton1Click:Connect(function() setLogOpen(not logOpen) end)
+end
 
 local introTargets = nil
 
@@ -3606,6 +3657,36 @@ do -- the UGC icon can be dragged; a tap (no movement) still opens the window
 	end)
 end
 
+local resizeHandle = new("TextButton", {
+	Name = "Resize", Text = "◢", Size = UDim2.fromOffset(s(24), s(24)), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -s(2), 1, -s(2)),
+	BackgroundTransparency = 1, TextColor3 = C.textMuted, Font = Enum.Font.GothamBold, TextSize = s(15), AutoButtonColor = false, ZIndex = 80,
+}, mf)
+do
+	local rzDragging, rzStartPos, rzStartScale = false, nil, 1
+	local diagLen = math.sqrt(W * W + H * H) / 2
+	local diagDir = Vector2.new(W, H).Unit
+	local function isPress(i) return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch end
+	resizeHandle.InputBegan:Connect(function(input)
+		if isPress(input) then
+			rzDragging, rzStartPos, rzStartScale = true, input.Position, resizeScale.Scale
+		end
+	end)
+	track(uis.InputChanged:Connect(function(input)
+		if not rzDragging then return end
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			local d = input.Position - rzStartPos
+			resizeScale.Scale = math.clamp(rzStartScale + Vector2.new(d.X, d.Y):Dot(diagDir) / diagLen, 0.6, 1.6)
+		end
+	end))
+	track(uis.InputEnded:Connect(function(input)
+		if rzDragging and isPress(input) then
+			rzDragging = false
+			scriptSettings.guiScale = resizeScale.Scale
+			saveSettings()
+		end
+	end))
+end
+
 local dragging, dragStart, startPos
 top.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -3627,12 +3708,56 @@ track(uis.InputEnded:Connect(function(input)
 	end
 end))
 
+-- Drag bar under the window (grab it to move the window)
+pcall(function()
+	local function isPressX(i) return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch end
+	local function isMoveX(i) return i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch end
+	local function alive() return g and g.Parent ~= nil end
+	local bar = mkBtn(g, {
+		Name = "DragBar", Text = "• • •", Size = UDim2.fromOffset(s(330), s(16)), AnchorPoint = Vector2.new(0.5, 0),
+		TextSize = s(12), ZIndex = 50, Active = true,
+	}, C.surfaceHi, 0.2, C.textMuted)
+	round(bar); stroke(bar, C.stroke, 1, 0.5)
+
+	local function placeBar()
+		if not alive() then return end
+		local ap, asz = mf.AbsolutePosition, mf.AbsoluteSize
+		local maxY = g.AbsoluteSize.Y - s(24)
+		local bottom = ap.Y + math.max(asz.Y, mf.Size.Y.Offset * resizeScale.Scale)
+		local y = math.min(bottom + s(90), maxY)
+		bar.Position = UDim2.fromOffset(math.floor(ap.X + asz.X / 2), math.floor(y))
+		bar.Visible = mf.Visible
+	end
+	mf:GetPropertyChangedSignal("AbsolutePosition"):Connect(placeBar)
+	mf:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeBar)
+	mf:GetPropertyChangedSignal("Visible"):Connect(placeBar)
+	g:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeBar)
+	placeBar()
+	task.defer(placeBar)
+
+	local bDrag, bStart, bPos = false, nil, nil
+	bar.InputBegan:Connect(function(input)
+		if isPressX(input) then bDrag, bStart, bPos = true, input.Position, mf.Position end
+	end)
+	track(uis.InputChanged:Connect(function(input)
+		if bDrag and isMoveX(input) then
+			local d = input.Position - bStart
+			mf.Position = UDim2.new(bPos.X.Scale, bPos.X.Offset + d.X, bPos.Y.Scale, bPos.Y.Offset + d.Y)
+		end
+	end))
+	track(uis.InputEnded:Connect(function(input)
+		if bDrag and isPressX(input) then bDrag = false end
+	end))
+end)
+
 track(uis.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then return end
 	if input.KeyCode == Enum.KeyCode.RightShift then
 		if mf.Visible then hideToPill() else showFromPill() end
 	elseif input.KeyCode == Enum.KeyCode.Escape and confirmOverlay.Visible then
 		hideConfirm()
+	elseif input.KeyCode == Enum.KeyCode.Escape and logOpen then
+		setLogOpen(false)
 	elseif input.KeyCode == Enum.KeyCode.Escape and helpOpen then
 		helpOpen = false
 		helpPanel.Visible = false
@@ -3665,6 +3790,11 @@ runSearch("")
 
 env.UgcAnimStudio = {gui = g, main = mf}
 
+-- open the update log automatically when the script starts
+task.delay(1, function()
+	if g and g.Parent and setLogOpen and not logOpen then setLogOpen(true) end
+end)
+
 end)
 
 if not uiOk then
@@ -3677,9 +3807,9 @@ else
 		local mf2 = env.UgcAnimStudio and env.UgcAnimStudio.main
 		if not mf2 then return end
 
-		local us = Instance.new("UIScale")
-		us.Scale = 0.86
-		us.Parent = mf2
+		local us = mf2:FindFirstChildOfClass("UIScale") or Instance.new("UIScale", mf2)
+		local targetScale = us.Scale
+		us.Scale = targetScale * 0.86
 
 		local origPos = mf2.Position
 		mf2.Position = origPos + UDim2.fromOffset(0, 26)
@@ -3692,7 +3822,7 @@ else
 		end
 
 		tw(mf2, 0.55, {Position = origPos}, Enum.EasingStyle.Quint)
-		tw(us, 0.7, {Scale = 1}, Enum.EasingStyle.Back)
+		tw(us, 0.7, {Scale = targetScale}, Enum.EasingStyle.Back)
 
 		for _, tg in ipairs(targets) do
 			local props
